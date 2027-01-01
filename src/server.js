@@ -4,6 +4,7 @@ import { connectDb, getDb } from "./db.js";
 import { verifyPayUWebhook, validateSuccessfulPayment } from "./payu.js";
 import { createPaidShopifyOrder } from "./shopify.js";
 import { sendDigitalDelivery } from "./delivery.js";
+import { testShopifyConnection } from "./shopify.js";
 
 validateConfig();
 const app = express();
@@ -13,6 +14,25 @@ app.use(express.urlencoded({ extended: false, limit: "100kb" }));
 app.use(express.json({ limit: "100kb" }));
 
 app.get("/health", (_req, res) => res.status(200).json({ ok: true }));
+
+app.get("/test-shopify", async (_req, res) => {
+  try {
+    const shop = await testShopifyConnection();
+
+    res.json({
+      success: true,
+      shop: shop.name,
+      domain: shop.myshopifyDomain
+    });
+  } catch (error) {
+    console.error("Shopify connection test failed:", error.message);
+
+    res.status(500).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
 
 app.post("/api/webhooks/payu", async (req, res) => {
   const body = req.body || {};
