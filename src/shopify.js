@@ -144,3 +144,60 @@ export async function createPaidShopifyOrder(payment) {
   }
   return paid.order;
 }
+
+
+export async function testShopifyOrderCreatePermission() {
+  const mutation = `
+    mutation TestOrderCreatePermission($order: OrderCreateOrderInput!) {
+      orderCreate(order: $order) {
+        order {
+          id
+          name
+        }
+        userErrors {
+          field
+          message
+        }
+      }
+    }
+  `;
+
+  try {
+    const data = await shopifyGraphql(mutation, {
+      order: {
+        email: "permission-test@example.invalid",
+        lineItems: [
+          {
+            variantId: "gid://shopify/ProductVariant/0",
+            quantity: 1
+          }
+        ],
+        note: "MIKKU STORE permission probe. Invalid variant. Do not fulfill."
+      }
+    });
+
+    const result = data.orderCreate;
+
+    if (result.order?.id) {
+      return {
+        authorized: true,
+        orderCreated: true,
+        warning: "Unexpected order creation. Check Shopify immediately.",
+        orderName: result.order.name
+      };
+    }
+
+    return {
+      authorized: true,
+      orderCreated: false,
+      message: "Mutation accepted; invalid variant prevented order creation.",
+      userErrors: result.userErrors
+    };
+  } catch (error) {
+    return {
+      authorized: false,
+      orderCreated: false,
+      error: error.message
+    };
+  }
+}

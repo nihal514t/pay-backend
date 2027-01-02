@@ -2,7 +2,11 @@ import express from "express";
 import { validateConfig } from "./config.js";
 import { connectDb, getDb } from "./db.js";
 import { verifyPayUWebhook, validateSuccessfulPayment } from "./payu.js";
-import { createPaidShopifyOrder, testShopifyConnection } from "./shopify.js";
+import {
+  createPaidShopifyOrder,
+  testShopifyConnection,
+  testShopifyOrderCreatePermission
+} from "./shopify.js";
 import { sendDigitalDelivery } from "./delivery.js";
 
 validateConfig();
@@ -24,6 +28,31 @@ app.get("/test-shopify", async (_req, res) => {
   } catch (error) {
     console.error("Shopify connection test failed:", error.message);
     res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.get("/admin/test-shopify-order-create", async (req, res) => {
+  const token = process.env.INTERNAL_ADMIN_TOKEN;
+
+  if (!token || req.get("x-admin-token") !== token) {
+    return res.sendStatus(401);
+  }
+
+  try {
+    const result = await testShopifyOrderCreatePermission();
+
+    if (result.orderCreated) {
+      return res.status(500).json(result);
+    }
+
+    return res.json(result);
+  } catch (error) {
+    console.error("Shopify order permission test failed:", error.message);
+    return res.status(500).json({
+      authorized: false,
+      orderCreated: false,
+      error: "Permission test failed"
+    });
   }
 });
 
