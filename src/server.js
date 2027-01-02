@@ -123,6 +123,84 @@ function requireAdmin(req, res) {
   return true;
 }
 
+app.post("/admin/recover-payu/:txnid", async (req, res) => {
+  if (!requireAdmin(req, res)) return;
+
+  const txnid = req.params.txnid;
+  const email = String(req.body?.email || "").trim().toLowerCase();
+
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: "Valid customer email required" });
+  }
+
+  try {
+    const result = await verifyPayUTransaction(txnid);
+
+    if (Number(result.status) !== 1) {
+      return res.status(400).json({ error: "PayU verification failed" });
+    }
+
+    const tx = result.transaction_details?.[txnid];
+
+    if (!tx || tx.status !== "success" || tx.unmappedstatus !== "captured") {
+      return res.status(400).json({ error: "Payment is not captured" });
+    }
+
+    const paymentBody = {
+      txnid: tx.txnid,
+      mihpayid: tx.mihpayid,
+      email,
+      amount: tx.amt,
+      productinfo: tx.productinfo,
+      payment_source: tx.payment_source,
+      status: tx.status,
+      unmappedstatus: tx.unmappedstatus
+    };
+
+    const product = validateSuccessfulPayment(paymentBody);
+
+    const paymentDoc = {
+      txnid,
+      mihpayid: String(tx.mihpayid),
+      email,
+      amount: String(tx.amt),
+      productInfo: String(tx.productinfo),
+      productKey: product.key,
+      productTitle: product.title,
+      variantGid: product.variantGid,
+      status: "verified",
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+
+    const payments = getDb().collection("payments");
+
+    await payments.updateOne(
+      { txnid },
+      { $setOnInsert: paymentDoc },
+      { upsert: true }
+    );
+
+    const existing = await payments.findOne({ txnid });
+
+    if (
+      existing.mihpayid !== paymentDoc.mihpayid ||
+      existing.email !== email ||
+      existing.productKey !== product.key
+    ) {
+      return res.status(409).json({ error: "Payment record conflict" });
+    }
+
+    const processing = await processPayment(txnid);
+
+    res.json({ success: true, product: product.title, processing });
+
+  } catch (error) {
+    console.error("Recovery failed:", error.message);
+    res.status(500).json({ error: "Recovery failed. Check Render logs." });
+  }
+});
+
 app.get("/admin/failed-payments", async (req, res) => {
   if (!requireAdmin(req, res)) return;
   try {
