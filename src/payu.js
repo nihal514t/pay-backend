@@ -66,3 +66,42 @@ export function validateSuccessfulPayment(body) {
 
   return identifyProduct(body);
 }
+
+
+export async function verifyPayUTransaction(txnid) {
+  const key = process.env.PAYU_KEY;
+  const salt = process.env.PAYU_SALT;
+
+  if (!key || !salt) {
+    throw new Error("PayU credentials are missing");
+  }
+
+  if (!/^[a-zA-Z0-9_-]{1,100}$/.test(txnid)) {
+    throw new Error("Invalid transaction ID");
+  }
+
+  const command = "verify_payment";
+  const hash = sha512(`${key}|${command}|${txnid}|${salt}`);
+
+  const response = await fetch(
+    "https://info.payu.in/merchant/postservice.php?form=2",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      body: new URLSearchParams({
+        key,
+        command,
+        var1: txnid,
+        hash
+      })
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error(`PayU verification failed: HTTP ${response.status}`);
+  }
+
+  return await response.json();
+}

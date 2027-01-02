@@ -1,7 +1,11 @@
 import express from "express";
 import { validateConfig } from "./config.js";
 import { connectDb, getDb, claimPayment, releasePaymentClaim } from "./db.js";
-import { verifyPayUWebhook, validateSuccessfulPayment } from "./payu.js";
+import {
+  verifyPayUWebhook,
+  validateSuccessfulPayment,
+  verifyPayUTransaction
+} from "./payu.js";
 import { createPaidShopifyOrder, testShopifyConnection } from "./shopify.js";
 import { sendDigitalDelivery } from "./delivery.js";
 
@@ -21,6 +25,20 @@ app.get("/test-shopify", async (_req, res) => {
     res.status(500).json({ success: false, error: error.message });
   }
 });
+
+
+app.get("/admin/verify-payu/:txnid", async (req, res) => {
+  if (!requireAdmin(req, res)) return;
+
+  try {
+    const result = await verifyPayUTransaction(req.params.txnid);
+    res.json(result);
+  } catch (error) {
+    console.error("PayU transaction verification failed:", error.message);
+    res.status(502).json({ error: "PayU verification request failed" });
+  }
+});
+
 
 async function processPayment(txnid) {
   const payments = getDb().collection("payments");
