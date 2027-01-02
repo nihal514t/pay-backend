@@ -19,6 +19,7 @@ const products = {
   }
 };
 
+
 export function identifyProduct(body) {
   const productInfo = String(body?.productinfo ?? "")
     .trim()
@@ -28,46 +29,34 @@ export function identifyProduct(body) {
     body?.amount ?? body?.amt ?? body?.transaction_amount ?? ""
   ).trim();
 
-  if (!/^\d+(\.\d{1,2})?$/.test(rawAmount)) {
-    throw new Error("Invalid payment amount");
-  }
-
-  const amountInPaise = Math.round(Number(rawAmount) * 100);
-
   const buttonIds = {
     "114457291": "quality_pack",
     "114503066": "fml_pack"
   };
 
-  const buttonMatch = productInfo.match(
-    /^paid with buttonid\s+(\d+)$/
-  );
-
-  let product;
-
-  if (buttonMatch) {
-    const productKey = buttonIds[buttonMatch[1]];
-    product = products[productKey];
-  } else {
-    product = Object.values(products).find(
-      item => item.productInfo.toLowerCase() === productInfo
-    );
-  }
+  const match = productInfo.match(/^paid with buttonid\s+(\d+)$/);
+  const product = match
+    ? products[buttonIds[match[1]]]
+    : Object.values(products).find(
+        item => item.productInfo.toLowerCase() === productInfo
+      );
 
   if (!product) {
-    throw new Error("Unknown PayU product");
+    throw new Error(`Unknown PayU product: ${productInfo}`);
   }
 
-  const expectedAmountInPaise = Math.round(
-    Number(product.amount) * 100
-  );
+  const receivedAmount = Number(rawAmount);
+  const expectedAmount = Number(product.amount);
 
-  if (expectedAmountInPaise !== amountInPaise) {
-    throw new Error("PayU product description or amount does not match");
+  if (!Number.isFinite(receivedAmount) || receivedAmount !== expectedAmount) {
+    throw new Error(
+      `Amount mismatch: received=${rawAmount}, expected=${product.amount}, product=${product.key}`
+    );
   }
 
   return product;
 }
+
 
 export function getDownloadUrl(productKey) {
   const product = products[productKey];
