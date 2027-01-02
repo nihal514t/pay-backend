@@ -1,3 +1,4 @@
+
 const products = {
   quality_pack: {
     key: "quality_pack",
@@ -7,6 +8,7 @@ const products = {
     variantGid: "gid://shopify/ProductVariant/45898338500691",
     downloadUrlEnv: "QUALITY_PACK_DOWNLOAD_URL"
   },
+
   fml_pack: {
     key: "fml_pack",
     title: "Fml Pack",
@@ -22,13 +24,15 @@ export function identifyProduct(body) {
     .trim()
     .toLowerCase();
 
-  const rawAmount = String(body?.amount ?? "").trim();
+  const rawAmount = String(
+    body?.amount ?? body?.amt ?? body?.transaction_amount ?? ""
+  ).trim();
 
   if (!/^\d+(\.\d{1,2})?$/.test(rawAmount)) {
     throw new Error("Invalid payment amount");
   }
 
-  const amount = Number(rawAmount);
+  const amountInPaise = Math.round(Number(rawAmount) * 100);
 
   const buttonIds = {
     "114457291": "quality_pack",
@@ -36,20 +40,29 @@ export function identifyProduct(body) {
   };
 
   const buttonMatch = productInfo.match(
-    /^paid with buttonid (\d+)$/
+    /^paid with buttonid\s+(\d+)$/
   );
 
   let product;
 
   if (buttonMatch) {
-    product = products[buttonIds[buttonMatch[1]]];
+    const productKey = buttonIds[buttonMatch[1]];
+    product = products[productKey];
   } else {
     product = Object.values(products).find(
       item => item.productInfo.toLowerCase() === productInfo
     );
   }
 
-  if (!product || Number(product.amount) !== amount) {
+  if (!product) {
+    throw new Error("Unknown PayU product");
+  }
+
+  const expectedAmountInPaise = Math.round(
+    Number(product.amount) * 100
+  );
+
+  if (expectedAmountInPaise !== amountInPaise) {
     throw new Error("PayU product description or amount does not match");
   }
 
@@ -58,15 +71,29 @@ export function identifyProduct(body) {
 
 export function getDownloadUrl(productKey) {
   const product = products[productKey];
-  if (!product) throw new Error("Unknown product key");
+
+  if (!product) {
+    throw new Error("Unknown product key");
+  }
 
   const url = process.env[product.downloadUrlEnv];
-  if (!url) throw new Error(`${product.downloadUrlEnv} is not configured`);
+
+  if (!url) {
+    throw new Error(`${product.downloadUrlEnv} is not configured`);
+  }
+
   return url;
 }
 
 export function getProductCatalog() {
-  return Object.values(products).map(({ key, title, productInfo, amount, variantGid, downloadUrlEnv }) => ({
-    key, title, productInfo, amount, variantGid, downloadUrlEnv
-  }));
+  return Object.values(products).map(
+    ({ key, title, productInfo, amount, variantGid, downloadUrlEnv }) => ({
+      key,
+      title,
+      productInfo,
+      amount,
+      variantGid,
+      downloadUrlEnv
+    })
+  );
 }
