@@ -148,11 +148,13 @@ export async function createPaidShopifyOrder(payment) {
 
 export async function testShopifyOrderCreatePermission() {
   const mutation = `
-    mutation TestOrderCreatePermission($order: OrderCreateOrderInput!) {
+    mutation TestOrderCreate($order: OrderCreateOrderInput!) {
       orderCreate(order: $order) {
         order {
           id
           name
+          test
+          displayFinancialStatus
         }
         userErrors {
           field
@@ -162,42 +164,40 @@ export async function testShopifyOrderCreatePermission() {
     }
   `;
 
-  try {
-    const data = await shopifyGraphql(mutation, {
-      order: {
-        email: "permission-test@example.invalid",
-        lineItems: [
-          {
-            variantId: "gid://shopify/ProductVariant/0",
-            quantity: 1
-          }
-        ],
-        note: "MIKKU STORE permission probe. Invalid variant. Do not fulfill."
-      }
-    });
-
-    const result = data.orderCreate;
-
-    if (result.order?.id) {
-      return {
-        authorized: true,
-        orderCreated: true,
-        warning: "Unexpected order creation. Check Shopify immediately.",
-        orderName: result.order.name
-      };
+  const data = await shopifyGraphql(mutation, {
+    order: {
+      email: "shopify-permission-test@example.invalid",
+      currency: "INR",
+      lineItems: [
+        {
+          variantId: "gid://shopify/ProductVariant/45898338500691",
+          quantity: 1
+        }
+      ],
+      financialStatus: "PENDING",
+      test: true,
+      sourceName: "MIKKU Permission Test",
+      note: "TEST ORDER ONLY. Created to verify Shopify API access. Do not fulfill."
     }
+  });
 
-    return {
-      authorized: true,
-      orderCreated: false,
-      message: "Mutation accepted; invalid variant prevented order creation.",
-      userErrors: result.userErrors
-    };
-  } catch (error) {
+  const result = data.orderCreate;
+
+  if (result.userErrors?.length) {
     return {
       authorized: false,
       orderCreated: false,
-      error: error.message
+      userErrors: result.userErrors
     };
   }
+
+  if (!result.order?.id) {
+    throw new Error("Shopify did not return a test order");
+  }
+
+  return {
+    authorized: true,
+    orderCreated: true,
+    testOrder: result.order
+  };
 }

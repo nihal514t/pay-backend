@@ -40,18 +40,14 @@ app.get("/admin/test-shopify-order-create", async (req, res) => {
 
   try {
     const result = await testShopifyOrderCreatePermission();
-
-    if (result.orderCreated) {
-      return res.status(500).json(result);
-    }
-
-    return res.json(result);
+    return res.status(200).json(result);
   } catch (error) {
-    console.error("Shopify order permission test failed:", error.message);
+    console.error("Shopify test order failed:", error.message);
+
     return res.status(500).json({
       authorized: false,
       orderCreated: false,
-      error: "Permission test failed"
+      error: error.message
     });
   }
 });
