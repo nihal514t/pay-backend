@@ -18,7 +18,10 @@ const products = {
 };
 
 export function identifyProduct(body) {
-  const productInfo = String(body?.productinfo ?? "").trim().toLowerCase();
+  const productInfo = String(body?.productinfo ?? "")
+    .trim()
+    .toLowerCase();
+
   const rawAmount = String(body?.amount ?? "").trim();
 
   if (!/^\d+(\.\d{1,2})?$/.test(rawAmount)) {
@@ -27,13 +30,27 @@ export function identifyProduct(body) {
 
   const amount = Number(rawAmount);
 
-  const product = Object.values(products).find((item) =>
-    item.productInfo.toLowerCase() === productInfo &&
-    Number(item.amount) === amount
+  const buttonIds = {
+    "114457291": "quality_pack",
+    "114503066": "fml_pack"
+  };
+
+  const buttonMatch = productInfo.match(
+    /^paid with buttonid (\d+)$/
   );
 
-  if (!product) {
-    throw new Error("PayU product description or amount does not match a configured product");
+  let product;
+
+  if (buttonMatch) {
+    product = products[buttonIds[buttonMatch[1]]];
+  } else {
+    product = Object.values(products).find(
+      item => item.productInfo.toLowerCase() === productInfo
+    );
+  }
+
+  if (!product || Number(product.amount) !== amount) {
+    throw new Error("PayU product description or amount does not match");
   }
 
   return product;
