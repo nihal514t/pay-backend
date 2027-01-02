@@ -79,10 +79,24 @@ async function shopifyGraphql(query, variables = {}) {
 export async function testShopifyConnection() {
   const data = await shopifyGraphql(`
     query {
-      shop { name myshopifyDomain }
+      shop {
+        name
+        myshopifyDomain
+      }
+      currentAppInstallation {
+        accessScopes {
+          handle
+        }
+      }
     }
   `);
-  return data.shop;
+
+  return {
+    ...data.shop,
+    scopes: data.currentAppInstallation.accessScopes.map(
+      (scope) => scope.handle
+    )
+  };
 }
 
 export async function createPaidShopifyOrder(payment) {

@@ -15,7 +15,12 @@ app.get("/health", (_req, res) => res.status(200).json({ ok: true }));
 app.get("/test-shopify", async (_req, res) => {
   try {
     const shop = await testShopifyConnection();
-    res.json({ success: true, shop: shop.name, domain: shop.myshopifyDomain });
+    res.json({
+  success: true,
+  shop: shop.name,
+  domain: shop.myshopifyDomain,
+  scopes: shop.scopes
+});
   } catch (error) {
     console.error("Shopify connection test failed:", error.message);
     res.status(500).json({ success: false, error: error.message });

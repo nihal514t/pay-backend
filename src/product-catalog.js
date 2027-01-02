@@ -19,11 +19,17 @@ const products = {
 
 export function identifyProduct(body) {
   const productInfo = String(body?.productinfo ?? "").trim().toLowerCase();
-  const amount = Number(body?.amount);
+  const rawAmount = String(body?.amount ?? "").trim();
+
+  if (!/^\d+(\.\d{1,2})?$/.test(rawAmount)) {
+    throw new Error("Invalid payment amount");
+  }
+
+  const amount = Number(rawAmount);
 
   const product = Object.values(products).find((item) =>
     item.productInfo.toLowerCase() === productInfo &&
-    Number(item.amount).toFixed(2) === amount.toFixed(2)
+    Number(item.amount) === amount
   );
 
   if (!product) {
